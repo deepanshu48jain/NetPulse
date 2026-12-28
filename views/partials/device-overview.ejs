@@ -1,0 +1,26 @@
+<%- include('device-metrics', {metrics: [
+  ['Latest latency',device.health.latency,'zap'], ['Packet loss',measure(device.loss ?? device.sampled_loss,'%'),'layers'],
+  ['CPU',device.health.cpu,'server'], ['Memory',measure(device.memory,'%'),'hard-drive'],
+  ['Availability · 24h',availability,'shield-check'], ['Outages · 24h',outages,'circle-alert']
+]}) %>
+<div class="device-columns overview-columns">
+  <section class="panel device-card"><h2><%- include('icon',{name:'monitor'}) %>Device info</h2>
+    <dl class="device-facts"><% for (const [label,value] of [
+      ['Hostname',device.hostname],['IP address',device.ip_address],['MAC address',device.mac],['Manufacturer',device.vendor],
+      ['Model',device.model],['Location',device.location],['Last seen',device.health.lastSeen],
+      ['Monitoring protocol',device.monitoring_protocol === 'both' ? 'ICMP + SNMP' : device.monitoring_protocol.toUpperCase()]
+    ]) { %><div><dt><%= label %></dt><dd><%= value || 'Not recorded' %></dd></div><% } %></dl>
+  </section>
+  <div class="device-stack">
+    <section class="panel device-card"><h2><%- include('icon',{name:'bell'}) %>Active alerts</h2>
+      <% if (alerts.length) { %><ul class="device-alerts"><% for (const a of alerts) { %><li><span class="badge dot <%= a.severity === 'critical' ? 'danger' : a.severity %>"><%= a.severity %></span><div><strong><%= a.message %></strong><small><%= formatIst(a.stamp) %></small></div></li><% } %></ul>
+      <% } else { %><div class="device-all-clear"><span class="device-symbol success"><%- include('icon',{name:'circle-check'}) %></span><strong>None</strong><p>No active alerts for this device.</p></div><% } %>
+    </section>
+    <section class="panel device-card"><h2><%- include('icon',{name:'activity'}) %>Device health</h2>
+      <div class="device-insight"><span class="device-symbol <%= device.health.tone %>"><%- include('icon',{name:'activity'}) %></span>
+        <div><strong><%= device.health.label %></strong><p><%= device.health.age ? 'Current state for ' + device.health.age.toLowerCase() + '.' : 'State duration unavailable.' %></p></div></div>
+      <dl class="device-facts"><div><dt>Busiest monitored port</dt><dd><%= device.health.port %></dd></div>
+        <div><dt>Last check</dt><dd><%= device.last_checked_at ? formatIst(device.last_checked_at) : 'No check recorded' %></dd></div></dl>
+    </section>
+  </div>
+</div>

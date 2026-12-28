@@ -1,0 +1,13 @@
+<details class="panel topology-details" data-keep="manual-link">
+  <summary>Record a manual link</summary>
+  <form method="post" action="/topology/links" class="manual-link-form">
+    <input type="hidden" name="csrfToken" value="<%= csrfToken %>">
+    <% for (const [key, label] of [['upstream','Upstream device'], ['endpoint','Connected device']]) { %>
+      <label class="field"><%= label %><select name="<%= key %>" required><option value="">Choose device</option>
+        <% for (const d of topology.devices) { %><option value="<%= d.id %>" <%= key === 'upstream' && d.id === topology.selected.id ? 'selected' : '' %>><%= d.name %> · <%= d.ip_address %></option><% } %>
+      </select></label>
+      <label class="field"><%= key === 'upstream' ? 'Upstream port' : 'Connected port' %> (optional)<input name="<%= key %>Port" maxlength="100"></label>
+    <% } %>
+    <button class="button">Save link</button>
+  </form>
+</details>

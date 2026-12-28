@@ -1,0 +1,66 @@
+<%- include('partials/workspace', { title: 'Add device', activePage: 'devices' }) %>
+<section class="panel account-panel" aria-label="Device registration">
+  <%- include('partials/feedback') %>
+  <form action="/devices" method="post" data-device-form>
+    <input type="hidden" name="csrfToken" value="<%= csrfToken %>">
+    <div class="form-grid">
+      <div class="field"><label for="device-name">Device name *</label>
+        <input id="device-name" name="name" required maxlength="150" value="<%= values.name || '' %>" placeholder="Core switch">
+      </div>
+      <div class="field"><label for="ip-address">IP address *</label>
+        <input class="mono" id="ip-address" name="ipAddress" required maxlength="45" value="<%= values.ipAddress || '' %>" placeholder="192.0.2.10">
+      </div>
+      <div class="field"><label for="category">Category *</label>
+        <select id="category" name="categoryId" required>
+          <option value="">Choose a category</option>
+          <% for (const category of categories) { %>
+            <option value="<%= category.id %>" <%= values.categoryId === category.id ? 'selected' : '' %>><%= category.name %></option>
+          <% } %>
+          <option value="new" <%= values.categoryId === 'new' || !categories.length ? 'selected' : '' %>>Create a category</option>
+        </select>
+        <div class="new-classification"><label for="category-name">New category name *</label>
+          <input id="category-name" name="categoryName" maxlength="100" value="<%= values.categoryName || '' %>" placeholder="Network infrastructure">
+        </div>
+      </div>
+      <div class="field"><label for="device-type">Device type *</label>
+        <select id="device-type" name="typeId" required>
+          <option value="">Choose a device type</option>
+          <% for (const category of categories) { if (category.types.length) { %>
+            <optgroup label="<%= category.name %>" data-category="<%= category.id %>">
+              <% for (const type of category.types) { %>
+                <option value="<%= type.id %>" <%= values.typeId === type.id ? 'selected' : '' %>><%= type.name %></option>
+              <% } %>
+            </optgroup>
+          <% } } %>
+          <option value="new" <%= values.typeId === 'new' || !categories.length ? 'selected' : '' %>>Create a device type</option>
+        </select>
+        <div class="new-classification"><label for="type-name">New device type name *</label>
+          <input id="type-name" name="typeName" maxlength="100" value="<%= values.typeName || '' %>" placeholder="Switch">
+        </div>
+      </div>
+      <div class="field"><label for="device-username">Username</label>
+        <input id="device-username" name="username" maxlength="255" autocomplete="off" value="<%= values.username || '' %>">
+      </div>
+      <div class="field"><label for="device-password">Password</label>
+        <input id="device-password" name="password" type="password" maxlength="1024" autocomplete="new-password">
+      </div>
+    </div>
+    <fieldset class="device-form-section device-location"><legend>Location (optional)</legend>
+      <div class="form-grid">
+        <div class="field"><label for="location">Site or location</label>
+          <input id="location" name="location" maxlength="255" value="<%= values.location || '' %>">
+        </div>
+        <% for (const [field, label, limit] of [['latitude', 'Latitude', 90], ['longitude', 'Longitude', 180]]) { %>
+          <div class="field"><label for="<%= field %>"><%= label %></label>
+            <input class="mono" id="<%= field %>" name="<%= field %>" type="number" min="-<%= limit %>" max="<%= limit %>" step="0.000001" value="<%= values[field] || '' %>">
+          </div>
+        <% } %>
+      </div>
+    </fieldset>
+    <footer class="form-actions"><a class="button secondary" href="/devices">Cancel</a>
+      <button class="button" type="submit" data-busy-label="Adding…"><%- include('partials/icon', { name: 'plus' }) %> Add device</button>
+    </footer>
+  </form>
+</section>
+<script src="/device-form.js" defer></script>
+<%- include('partials/end') %>

@@ -1,0 +1,5 @@
+<form class="toolbar report-range" method="get" action="/downtime">
+  <div class="field"><label for="from">From (IST)</label><input type="date" id="from" name="from" value="<%= range.from %>" max="<%= range.today %>" required></div>
+  <div class="field"><label for="to">Through (IST)</label><input type="date" id="to" name="to" value="<%= range.to %>" max="<%= range.today %>" required></div>
+  <button class="button" type="submit">Run report</button>
+</form>

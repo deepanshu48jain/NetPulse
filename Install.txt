@@ -1,0 +1,450 @@
+NETPULSE INSTALLATION GUIDE
+===========================
+
+NetPulse runs in Docker and connects to the MySQL server installed on Windows.
+It does not use a MySQL database container.
+
+
+1. PREREQUISITES
+----------------
+
+- Windows MySQL 8.0.29 or later must be running on port 3306.
+- The database setup account needs TRIGGER permission on devices and permission
+  to read and write device_availability_periods. Keep the trigger definer account
+  provisioned after installation so collector updates can record history.
+- Docker Desktop must be installed and running.
+- Node.js 22 or later is recommended for local tests and secret generation.
+- The MySQL database must be named nms_db unless DB_NAME is changed below.
+- The MySQL account must have SELECT, INSERT, DELETE, UPDATE, and CREATE access to
+  nms_db from the application container.
+- During the first updated startup, the account needs ALTER permission so
+  NetPulse can rename users.name to users.username and add its unique index.
+
+
+2. CREATE THE .env FILE
+-----------------------
+
+Copy .env.example to .env in the NetPulse project directory:
+
+    Copy-Item .env.example .env
+
+Open .env and save the following entries:
+
+    DB_HOST=host.docker.internal
+    DB_PORT=3306
+    DB_NAME=nms_db
+    DB_USER=YOUR_WINDOWS_MYSQL_USERNAME
+    DB_PASSWORD=YOUR_WINDOWS_MYSQL_PASSWORD
+    SESSION_SECRET=YOUR_GENERATED_SESSION_SECRET
+    COOKIE_SECURE=false
+
+Replace these three placeholders with real values:
+
+- YOUR_WINDOWS_MYSQL_USERNAME: the Windows MySQL account used by NetPulse.
+- YOUR_WINDOWS_MYSQL_PASSWORD: that MySQL account's password.
+- YOUR_GENERATED_SESSION_SECRET: the random value generated in step 3.
+
+Do not commit or share the .env file. It is excluded from Git by .gitignore.
+
+
+3. GENERATE SESSION_SECRET
+--------------------------
+
+SESSION_SECRET is not a MySQL password or a user's login password. It is a
+private random key used by NetPulse to sign login-session cookies.
+
+Open PowerShell in the NetPulse project directory and run:
+
+    node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+
+The command prints a 64-character random value. Copy the entire value and put
+it after SESSION_SECRET= in .env, for example:
+
+    SESSION_SECRET=PASTE_THE_GENERATED_64_CHARACTER_VALUE_HERE
+
+Generate this value once for each installation and keep it stable. Changing it
+logs out all currently signed-in users.
+
+If Node.js is unavailable, use this PowerShell command instead:
+
+    $bytes = New-Object byte[] 32
+    $generator = [Security.Cryptography.RandomNumberGenerator]::Create()
+    $generator.GetBytes($bytes)
+    ([BitConverter]::ToString($bytes) -replace '-', '').ToLower()
+    $generator.Dispose()
+
+To save optional device passwords, run the random key generator again and
+add the independent 64-character hex key to .env before starting the app:
+
+    DEVICE_CREDENTIAL_KEY=YOUR_GENERATED_DEVICE_CREDENTIAL_KEY
+
+Keep this key stable and back it up separately from MySQL. Restoring saved
+device passwords requires the original key. You can omit this setting if
+you register devices with just a username or with both credentials blank.
+
+
+4. DATABASE USER REQUIREMENTS
+-----------------------------
+
+From the project root, open the MySQL client with your setup account:
+
+    mysql -u YOUR_WINDOWS_MYSQL_USERNAME -p
+
+For a fresh installation using the default nms_db name, load the schema and
+the monitoring methods catalog at the MySQL prompt:
+
+    SOURCE database/schema.sql
+
+For an existing installation, select the configured database (replace nms_db
+if DB_NAME differs) and apply the catalog and availability history migrations:
+
+    USE nms_db;
+    SOURCE database/migrations/002_add_monitoring_methods.sql
+    SOURCE database/migrations/003_device_availability_periods.sql
+
+When upgrading an installation created before the GIS Map was added, run
+the following migration once with ALTER permission on devices. It adds two
+nullable columns and leaves existing devices without coordinates.
+
+    SOURCE database/migrations/004_device_coordinates.sql
+
+Before using this release on an existing database, install the discovery, manual-link and notification tables in order:
+
+    SOURCE database/migrations/005_lldp_topology.sql
+    SOURCE database/migrations/006_network_topology.sql
+
+When upgrading an existing database to support device credentials, run this
+migration once with ALTER permission before restarting the updated app:
+
+    SOURCE database/migrations/008_device_credentials.sql
+
+Before upgrading an existing installation to device health details, run the
+following migration once with ALTER, CREATE, INDEX and TRIGGER permissions:
+
+    SOURCE database/migrations/009_device_health.sql
+
+Verify the starter methods in either installation:
+
+    SELECT code, name, category FROM monitoring_methods ORDER BY category, name;
+
+For both fresh and existing installations, populate the device categories and
+types in the selected NetPulse database:
+
+    SOURCE database/migrations/007_device_catalog.sql
+
+The script adds missing entries and preserves existing IDs and active flags.
+If your catalog already has the Discovered category, run the updated script
+before starting the updated app to rename it to Other or unknown devices.
+To check the choices available in Devices > Add device, run:
+
+    SELECT c.name AS category, COUNT(t.id) AS active_types
+    FROM device_categories c
+    LEFT JOIN device_types t ON t.category_id = c.id AND t.is_active = TRUE
+    WHERE c.is_active = TRUE GROUP BY c.id, c.name ORDER BY c.name;
+
+The users table must contain:
+
+- A unique username.
+- A unique email address.
+- A bcrypt or supported scrypt password hash in password_hash.
+- is_active set to 1.
+
+Passwords must never be stored as plain text. Users can sign in using either
+their username or email address with the same password.
+
+At least one administrator account must be provisioned directly in the
+database before user management can be performed in NetPulse. When signed in
+as an administrator, open User details and select Add new user. On the new
+page, enter a username, email address, password, and operator or viewer role.
+Select Create user to save the account and return to the list. To delete an
+operator or viewer, select Delete in their row and confirm. Administrator
+accounts are managed directly in the database.
+
+
+5. START NETPULSE
+-----------------
+
+From PowerShell in the project directory, run:
+
+    docker compose up -d --build
+
+NetPulse automatically checks the Windows database during startup. If the old
+users.name column exists, it is renamed to users.username.
+
+
+6. VERIFY THE INSTALLATION
+--------------------------
+
+Check the running service:
+
+    docker compose ps
+
+Check application health:
+
+    Invoke-RestMethod http://127.0.0.1:3000/health
+
+A working installation returns:
+
+    status : ok
+
+Open the application at:
+
+    http://localhost:3000
+
+Sign in with the username or email address of any active user in the Windows
+MySQL users table.
+
+Dashboard, Devices, Performance, and Alerts read the monitoring tables defined
+in database/schema.sql. For a fresh database, initialize the schema from a
+MySQL client before starting the application. On an existing installation,
+verify the tables are present before applying any database setup commands.
+The interface reads existing inventory, metric samples, interfaces, and alerts
+on each page request. A collector or other existing data source must populate
+these tables for measurements to appear. On a built-in ICMP status change,
+the app signals open Devices and Dashboard pages over an authenticated
+server-sent event stream at /monitoring/events. If you use a reverse proxy,
+enable streaming on this route. The active dashboard also refreshes every
+30 seconds for other data. Dashboard updates pause while the tab is hidden,
+while a dashboard form has focus, or while the manual-link form is open.
+If a request fails, the dashboard keeps its current data and retries on
+the next interval.
+
+After sign-in, the Dashboard opens with the GIS device map already visible.
+The location filter applies to the map. Use the Analytics tab for network
+metrics and device health, Network Topology for device neighbors and ports,
+and Operations for priority alerts and mean response time.
+Analytics lists up to ten recently seen monitored devices. Operations lists
+up to eight priority alerts. Use All devices or View all to open the full
+inventory or alert history.
+
+To register a device, sign in as an administrator and open Devices > Add device.
+Enter a device name and a unique IPv4 or IPv6 address. Choose an active
+category and a device type within it. To define a missing category or type,
+select its Create option and enter a name. An empty catalog opens with both
+Create options selected. The category, type and device are saved together.
+Enter a device username, a password, both, or neither.
+NetPulse encrypts device passwords before saving them. If the form reports
+an error, re-enter the password to include it when you submit again.
+Optionally enter a site and a latitude/longitude pair for the GIS map.
+Select Add device to return to inventory. A new device uses ICMP monitoring
+and displays Awaiting first check until the collector completes a round.
+The app reads the eligible inventory
+at startup and every 5 seconds. Each device has its own schedule with a
+default target of 5 seconds between check starts. A reply sets Online and
+updates Last seen. A round fails when both ping attempts miss. The first
+failed round preserves the current status and Last seen. A second consecutive
+failed round for the same device address sets Offline and begins recorded
+downtime. A reply in either round sets Online immediately and clears the
+pending failure. A local probe error sets Unknown and clears the pending
+failure. Pending failures also clear when the collector restarts.
+
+Open Devices to search the inventory by name or IP address and filter by
+type or status. Visible rows refresh every 5 seconds. The arrow beside the
+name expands the latest readings. Select the name for the device overview,
+or use the row actions to open Performance, Diagnostics, or History directly.
+Every signed-in role can read these pages. Administrators can pause or resume
+monitoring and use Check now for devices managed by the built-in ICMP collector.
+External collectors should respect devices.is_monitored when polling.
+
+Overview shows the registered identity, latest readings, active alerts and
+observed availability in the last 24 hours. Performance charts use either
+five minutes of ping rounds or 24 hours / seven days of stored device-wide
+latency and packet_loss samples. The measurement window names the source.
+Latency charts use timed replies or latency samples. External collectors
+can also publish device-wide memory_usage in percent or %.
+Diagnostics lists recent ping outcomes and interface monitoring evidence.
+Overview, Performance and Diagnostics refresh on collector status changes
+and every 30 seconds while visible. Times are displayed in IST.
+History includes enrollment, availability transitions and raised/resolved
+alerts. Filter it by event type and time window. Gaps in outage history
+indicate unobserved time. Use Print report to print or save a device report
+as PDF through the desktop browser.
+
+The built-in collector stores completed ping rounds for a rolling five-minute
+window and prunes expired rounds every minute. Packet loss counts missed
+echo attempts divided by all attempts, including retries. A local probe
+error supplies no packet measurements. The latest completed round with
+packet outcomes supplies latency when it contains a timed reply.
+
+External collectors can supply device-wide latency (ms), packet_loss and
+cpu_usage (percent or %). The inventory labels externally sampled loss as
+the latest sample. For port health, publish interface_utilization (percent
+or %) or traffic_in and traffic_out (bps) on the interface. For traffic
+readings NetPulse divides the larger available direction by speed_bps.
+
+To tune the collector, set ICMP_INTERVAL_SECONDS (1 through 3600, default 5)
+and ICMP_MAX_CONCURRENT (1 through 256, Docker default 64) in .env, then run
+docker compose up -d. Each device can have one check in flight. If all slots
+are occupied, devices with the oldest due times go first. At sustained load,
+the time needed to check the fleet is roughly device count times average
+check duration divided by available slots. Two timed-out probes can occupy
+a slot for about 4 seconds. Use a single built-in collector per database.
+
+To check reachability from the app container, replace DEVICE_IP and run:
+
+    docker compose exec app ping -c 2 -W 2 DEVICE_IP
+
+If an external collector already supplies ICMP status, set
+ICMP_MONITOR_ENABLED=false in .env and run docker compose up -d.
+SNMP and combined ICMP/SNMP devices use their external monitoring feed.
+
+Device discovery and topology
+-----------------------------
+Grant the switch profile read access to sysName, LLDP-MIB, BRIDGE-MIB and,
+where available, Q-BRIDGE-MIB in the configured SNMP context. NetPulse supports SNMPv1, v2c and v3.
+The app container must be able to reach the management IPs on the configured
+UDP port (default 161). Existing v2c setups can continue using these .env entries:
+
+    DISCOVERY_SEEDS=YOUR_SWITCH_IP_1,YOUR_SWITCH_IP_2
+    DISCOVERY_COMMUNITY=YOUR_READ_ONLY_SNMP_COMMUNITY
+
+For a mixed network, set DISCOVERY_SNMP_PROFILES in .env to a single-quoted
+JSON object on one line. Each key is a management IP. Replace the example
+IPs and all credential placeholders. This example configures one switch per version:
+
+    DISCOVERY_SNMP_PROFILES='{"192.0.2.10":{"version":"v1","community":"YOUR_V1_READ_COMMUNITY"},"192.0.2.20":{"version":"v2c","community":"YOUR_V2C_READ_COMMUNITY"},"192.0.2.30":{"version":"v3","username":"YOUR_V3_USER","level":"authPriv","authProtocol":"sha256","authKey":"YOUR_AUTH_PASSPHRASE","privProtocol":"aes","privKey":"YOUR_PRIVACY_PASSPHRASE"}}'
+
+An IP in a profile is automatically included in discovery. If it also appears
+in DISCOVERY_SEEDS, the profile takes precedence. A v1 or v2c profile can
+omit community to use DISCOVERY_COMMUNITY. Each switch uses only its configured
+version. The discovery profile is independent of the inventory snmp_version field.
+Any profile may specify a numeric port from 1 to 65535.
+
+For SNMPv3, set username and level. Match these fields to the switch:
+
+    noAuthNoPriv   Username only.
+    authNoPriv     Add authProtocol and authKey.
+    authPriv       Add authProtocol, authKey, privProtocol and privKey.
+
+authKey and privKey are passphrases of at least 8 bytes. Authentication choices
+are md5, sha (SHA-1), sha224, sha256, sha384 and sha512. Privacy choices are
+aes (AES-128), aes256b (Blumenthal), aes256r (Reeder) and des. The Node.js
+crypto provider must support the selected algorithms. DES is commonly
+unavailable on modern installations. Use the optional context string for a
+named SNMPv3 context. Keep credentials in the private .env file.
+
+Leave DISCOVERY_SEEDS and DISCOVERY_SNMP_PROFILES empty to disable discovery.
+After changing .env, run
+docker compose up -d --build to apply it. In Dashboard > Network Topology,
+an administrator can select a switch and click Discover neighbors. To refresh
+all configured switches from the project directory, run:
+
+    docker compose exec -T app npm run discover
+
+For periodic discovery, schedule that command with the project directory as
+its working directory. It completes one pass and exits with a nonzero status
+if any switch fails. Other configured switches still run.
+
+Each pass reads LLDP and switch forwarding tables independently. A complete
+read replaces that source's observations, including an empty table. If one
+collection fails, its previous snapshot and timestamp remain available.
+Discovery reports which table was unavailable. If both fail the pass for
+that switch fails. Retired seeds retain their last observations.
+
+LLDP enrolls devices advertising usable management IPs under Other or unknown devices /
+Unclassified. Keep this category and type active. A neighbor with no usable
+address appears by name or chassis ID. Register other endpoints in Devices
+and supply their interface MAC addresses in the inventory feed. A MAC learned
+on a bridge port appears as a dashed path when its address matches interfaces
+on exactly one inventory device. A forwarding database ID identifies a switch
+forwarding table. The expandable MAC table lists unmatched addresses too.
+Discovery reads only configured switches. The monitoring feed supplies status.
+
+In Dashboard > Network Topology, each connected group is arranged around
+its most-connected device. Each node shows its status in the ring and label.
+Select a monitored device to inspect its ports, sources and observations.
+Drag a node to reposition it, or drag empty map space to pan. The arrow keys
+also pan when the map has focus. Use the wheel or zoom buttons to change scale
+and Fit to frame the current category. Automatic dashboard refresh preserves
+the selection, category, viewport and dragged positions. Reload the page to
+restore the automatic layout. Operators and administrators can open Record a
+manual link, choose an upstream and a connected device, enter optional ports,
+and save. Remove a manual connection from its Port observations row.
+Discovery leaves manual links in place. Viewers can inspect the map and
+related alarms.
+
+Related alarms and delivery
+---------------------------
+Network Topology and the first Alerts page show suspected upstream outages.
+The feed must set the devices to down and write open or acknowledged,
+device-wide alerts with one of these alert_type values: device_down, host_down,
+unreachable, device_unreachable, reachability_down, offline. The grouping
+window is ten minutes around the upstream alert. Manual upstream relationships
+take precedence, followed by LLDP and single-MAC bridge ports with a unique
+inventory match. Discovered evidence must be less than 24 hours old. Ambiguous
+parents and cycles are skipped. Each affected event remains in Alerts. A fresh
+read can change the group as new evidence arrives or devices recover.
+
+To deliver grouped alarms to your notification service, set the optional
+TOPOLOGY_WEBHOOK_URL in the private .env to your HTTPS receiver and recreate
+the app with docker compose up -d --build. Leave it empty for in-app grouping
+only. The app checks once per minute. One JSON POST per upstream alert contains
+event=suspected_upstream_outage, the upstream alert, and the current affected
+events with link evidence. Return HTTP 2xx on acceptance and deduplicate the
+Idempotency-Key header on retries. Failures retry while the group is active,
+with delays increasing from one minute to one hour. Inspect attempts,
+last_status, next_attempt_at, and delivered_at in topology_notifications.
+Stored delivery times and discovery times are UTC. Include lldp_snapshots,
+lldp_neighbors, mac_snapshots, mac_observations, manual_links and
+topology_notifications in database backups.
+
+On dashboard load or location filter change, the map centers on the mean
+latitude and longitude of all mapped devices in the selection. Devices
+sharing a pin each count toward the center. The map zooms to show all pins,
+up to street level. With no mapped devices it opens at India's country scale.
+Populate devices.latitude and devices.longitude in the inventory feed, or
+update a device in MySQL. Use WGS84 decimal degrees, latitude from -90 to 90
+and longitude from -180 to 180, with up to six decimal places. Zero is valid.
+Replace the example coordinates, location and documentation IP with the
+device's actual values before running this example:
+
+    UPDATE devices
+    SET latitude = 28.613900, longitude = 77.209000, location = 'Example site'
+    WHERE ip_address = '192.0.2.10';
+
+Use NULL for unknown values. A device with either coordinate missing counts
+toward the selected location's missing total. The location filter uses the
+location names stored in inventory. A numbered marker groups devices at the
+same point. Select the marker, then choose a device to inspect its details.
+Its initial icon and color represent the first device in status order
+(offline, degraded, unknown, online). Browsers load street map tiles from
+https://tile.openstreetmap.org over HTTPS for the visible area. Device names,
+addresses and status are rendered locally. Markers remain selectable if the
+browser cannot reach the tile service.
+
+NetPulse displays timestamps in India Standard Time (UTC+05:30) using a
+24-hour clock with seconds. The dashboard clock updates every second.
+Collectors writing last_seen_at, recorded_at and alert DATETIME values should
+use the MySQL server's default session time zone for those wall-clock values.
+Device availability history is stored in UTC.
+
+Open Downtime report and choose the first and last IST dates to include.
+The report lists observed offline and recovery times, downtime within the
+selected dates, and observed availability per device. The current day ends at
+report time. Availability is online time divided by online plus offline time.
+Compare observed time to the coverage period required by your SLA. The report
+applies no contractual target, maintenance exclusions, or business-hours rules.
+
+The collector must write current observations to devices.status in order.
+Use down for an offline device and up for confirmed reachability. MySQL records
+the write time in UTC. Poll frequency and delivery delays affect detection time.
+If the feed loses visibility, write unknown to end coverage. The last state
+otherwise continues until the next change. Unknown, warning, and monitoring-
+disabled periods are excluded from observed time. A later up observation
+records when the device was seen back online after a gap.
+
+Existing devices begin history at migration time using their current status.
+New devices begin at registration. Include device_availability_periods and
+the devices triggers in database backups. Retire a device by setting
+is_monitored to 0 so its history remains available for reporting.
+
+
+7. STOP NETPULSE
+----------------
+
+To stop the application without deleting Windows MySQL data, run:
+
+    docker compose down
+
+This command stops the NetPulse application container. It does not stop or
+delete the Windows MySQL service or its database.

@@ -1,0 +1,13 @@
+<% const titles = { 400: 'Invalid request', 403: 'Access denied', 404: 'Page not found', 500: 'Request interrupted' }; const title = titles[status] || 'Request interrupted'; %>
+<%- include('partials/head', { title: status + ' · ' + title }) %>
+<body class="error-page">
+  <main class="panel error-card">
+    <%- include('partials/brand') %>
+    <div class="error-status">
+      <div class="error-symbol"><%- include('partials/icon', { name: status === 403 ? 'lock-keyhole' : status === 404 ? 'search' : 'circle-alert' }) %></div>
+      <div class="error-code"><%= status %></div>
+    </div>
+    <h1><%= title %></h1><p><%= message %></p>
+    <a class="button" href="/">Return to NetPulse <%- include('partials/icon', { name: 'arrow-right' }) %></a>
+  </main>
+</body></html>

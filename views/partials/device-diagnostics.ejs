@@ -1,0 +1,24 @@
+<% const latest = rounds[0];
+const results = [
+  ['radio','ICMP echo',latest ? (latest.replies ? 'Passed' : 'Timed out') : 'No result',latest ? latest.replies + ' of ' + latest.attempts + ' echo attempts received a reply.' : 'No completed ICMP round in the last five minutes.'],
+  ['activity','Round-trip latency',latest?.latency_ms != null ? 'Measured' : 'No sample',latest?.latency_ms != null ? measure(latest.latency_ms,' ms') : 'No timed reply in the latest round.'],
+  ['layers','Packet loss',device.loss != null ? (Number(device.loss) > 0 ? 'Loss detected' : 'Passed') : 'No result',device.loss != null ? measure(device.loss,'%') + ' of echo attempts missed over the last five minutes.' : 'Waiting for measured echo attempts.'],
+  ['cable','Interface utilization',device.port_name ? 'Measured' : 'No sample',device.port_name ? device.health.port : 'No compatible sample for a monitored interface.']
+];
+const guidance = !device.is_monitored ? 'Monitoring is paused. Resume monitoring to collect new observations.'
+  : latest && !latest.replies ? 'No echo reply reached the collector. Check device power, network connectivity and ICMP permissions.'
+  : Number(device.loss) > 0 ? 'Some echo attempts were missed. Review the loss trend and recent status changes.'
+  : !latest ? (device.monitoring_protocol === 'icmp' ? 'Check the ICMP collector and device reachability if ping results remain empty.' : 'This device uses an external collector. Review its latest performance samples.')
+  : 'The latest ping received a reply. Compare the latency trend if the device feels slow.';
+%><div class="device-columns diagnostic-columns">
+<section class="panel device-card"><h2>Diagnostic results</h2><small class="device-subtitle">Last check · <%= device.last_checked_at ? formatIst(device.last_checked_at) : 'No check recorded' %></small>
+  <table class="device-tests"><thead><tr><th>Check</th><th>Status</th><th>Result</th></tr></thead><tbody>
+  <% for (const [icon,label,status,detail] of results) { %><tr><td><span class="device-type"><%- include('icon',{name:icon}) %><strong><%= label %></strong></span></td>
+    <td><span class="badge <%= ['Passed','Measured'].includes(status) ? 'success' : ['Timed out','Loss detected'].includes(status) ? 'warning' : '' %>"><%= status %></span></td><td><%= detail %></td></tr><% } %>
+  </tbody></table></section>
+<div class="device-stack"><section class="panel device-card"><h2>Recent ping checks</h2>
+  <% if (rounds.length) { %><table class="device-rounds"><thead><tr><th>Time (IST)</th><th>Result</th><th>Latency</th></tr></thead><tbody>
+    <% for (const r of rounds) { %><tr><td><time title="<%= formatIst(r.observed_at) %>"><%= r.observed_at.toLocaleTimeString('en-GB',{timeZone:'Asia/Kolkata'}) %></time></td><td><span class="badge <%= r.replies ? 'success' : 'warning' %>"><%= r.replies ? 'Replied' : 'Timed out' %></span></td><td><%= measure(r.latency_ms,' ms') %></td></tr><% } %>
+  </tbody></table><% } else { %><p class="device-no-data">No ping checks in the last five minutes.</p><% } %></section>
+  <section class="panel device-card"><h2><%- include('icon',{name:'lightbulb'}) %>Troubleshooting</h2><p class="device-guidance"><%= guidance %></p></section>
+</div></div>

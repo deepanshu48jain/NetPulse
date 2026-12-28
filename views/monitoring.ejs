@@ -1,0 +1,74 @@
+<% const screens = {
+  devices: { title: 'Devices', name: 'Device inventory', description: 'Registered infrastructure and its latest reported status.', icon: 'server', empty: 'No registered devices', hint: 'Devices appear here when they are added to the inventory.', columns: ['Device', 'IP address', 'Type', 'Status'] },
+  performance: { title: 'Performance', name: 'Metric samples', description: 'Recorded device and interface measurements, newest first.', icon: 'activity', empty: 'No performance samples', hint: 'Measurements appear here when the first sample is recorded.', columns: ['Device', 'Interface', 'Metric', 'Value', 'Recorded'] },
+  alerts: { title: 'Alerts', name: 'Alert history', description: 'Network events and their current status, newest first.', icon: 'bell', empty: 'No recorded alerts', hint: 'Network alerts appear here when an event is recorded.', columns: ['Alert', 'Device', 'Interface', 'Severity', 'Status', 'Triggered'] }
+}; const screen = screens[section]; const devices = section === 'devices';
+const filtered = devices && (inventory.search || inventory.type || inventory.status);
+const pageLink = n => { const p = new URLSearchParams({ page: n }); if (devices) {
+  for (const [k,v] of [['q', inventory.search], ['type', inventory.type], ['status', inventory.status]]) if (v) p.set(k,v);
+} return '/' + section + '?' + p; }; %>
+<%- include('partials/workspace', { title: screen.title, description: screen.description, activePage: section }) %>
+<% if (section === 'alerts' && groups.length) { %><%- include('partials/related-alarms') %><% } %>
+<% if (devices) { %>
+  <form class="device-filter toolbar" action="/devices" role="search">
+    <label class="search-box"><%- include('partials/icon', { name: 'search' }) %><span class="sr-only">Search by name or IP address</span>
+      <input type="search" name="q" value="<%= inventory.search %>" placeholder="Search devices by name or IP address…" maxlength="150"></label>
+    <select name="type" aria-label="Device type"><option value="">All types</option><% for (const t of inventory.types) { %>
+      <option value="<%= t.id %>" <%= inventory.type === t.id ? 'selected' : '' %>><%= t.name %> · <%= t.category %></option><% } %></select>
+    <select name="status" aria-label="Device status"><option value="">All statuses</option><% for (const s of inventory.statuses) { %>
+      <option <%= inventory.status === s ? 'selected' : '' %>><%= s %></option><% } %></select>
+    <button class="button secondary" type="submit"><%- include('partials/icon', { name: 'list-filter' }) %>Filter</button>
+  </form>
+<% } %>
+<section class="panel collection-panel <%= devices ? 'inventory-panel' : '' %>" aria-label="<%= screen.name %>">
+  <% if (section === 'devices') { %><%- include('partials/feedback') %><% } %>
+  <% if (!records.length) { %><%- include('partials/empty', { icon: screen.icon, heading: filtered ? 'No matching devices' : screen.empty, detail: filtered ? 'Try a different name, IP address, type, or status.' : screen.hint }) %>
+    <% if (filtered) { %><a href="/devices">Clear filters</a><% } %>
+  <% } else { %>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="<%= screen.name %>"><table class="collection-table <%= section %>-table">
+      <thead><tr><% for (const col of screen.columns) { %><th scope="col"><%= col %></th><% } %><% if (devices) { %><th scope="col">Actions</th><% } %></tr></thead><tbody>
+        <% for (const row of records) { %><tr<% if (section === 'devices') { %> data-device-id="<%= row.id %>"<% } %>>
+          <% if (section === 'devices') { const expanded = expandedDevice === String(row.id); %>
+            <td><div class="device-identity">
+              <form method="get" action="/devices#device-<%= row.id %>">
+                <% for (const [key,value] of [['q',inventory.search], ['type',inventory.type], ['status',inventory.status]]) { if (value) { %>
+                  <input type="hidden" name="<%= key %>" value="<%= value %>"><% } } %>
+                <% if (page > 1) { %><input type="hidden" name="page" value="<%= page %>"><% } %>
+                <button type="submit" id="device-<%= row.id %>" class="device-disclosure" <% if (!expanded) { %>name="device" value="<%= row.id %>"<% } %> aria-expanded="<%= expanded %>" aria-controls="health-<%= row.id %>" aria-label="Health details for <%= row.name %>">
+                  <%- include('partials/icon', { name: 'chevron-right' }) %>
+                </button>
+              </form><a class="device-name" href="/devices/<%= row.id %>"><%= row.name %></a>
+            </div></td>
+            <td class="mono"><%= row.ip_address %></td><td><span class="device-type"><%- include('partials/icon', { name: deviceIcon(row.device_type) || deviceIcon(row.category) || 'server' }) %><%= row.device_type %></span></td>
+            <td><span class="badge dot <%= row.health.tone %>" data-health="label"><%= row.health.label %></span></td>
+            <td><nav class="device-row-actions" aria-label="Pages for <%= row.name %>"><% for (const [path, icon, label] of [
+              ['', 'eye', 'Overview'], ['/performance', 'activity', 'Performance'], ['/diagnostics', 'radio', 'Diagnostics'], ['/history', 'clock', 'History']
+            ]) { %><a href="/devices/<%= row.id + path %>" title="<%= label %>" aria-label="<%= label %> for <%= row.name %>"><%- include('partials/icon', { name: icon }) %></a><% } %></nav></td>
+          </tr><tr id="health-<%= row.id %>" class="device-health-row"<% if (!expanded) { %> hidden<% } %>>
+            <td colspan="5"><dl class="device-readings">
+              <% for (const [key, title] of Object.entries({ latency: 'Latest latency', loss: 'Packet loss', cpu: 'Latest CPU', port: 'Busiest monitored port', incident: 'Highest-priority active alert' })) { %>
+                <div><dt><%= title %></dt><dd data-health="<%= key %>"><%= row.health[key] %></dd></div>
+              <% } %>
+            </dl></td>
+          <% } else if (section === 'performance') { %>
+            <td><strong><%= row.device %></strong></td><td><%= row.interface_name || 'Device-wide' %></td><td><%= row.metric_name %></td>
+            <td class="mono"><%= row.metric_value %> <%= row.unit || '' %></td><td><%= formatIst(row.recorded_at) %></td>
+          <% } else { %>
+            <td class="message-cell"><strong><%= row.message %></strong></td><td><%= row.device %></td><td><%= row.interface_name || 'Device-wide' %></td>
+            <td><span class="badge dot <%= row.severity === 'critical' ? 'danger' : row.severity %>"><%= row.severity %></span></td>
+            <td class="capitalize"><%= row.status %></td><td><%= formatIst(row.triggered_at) %></td>
+          <% } %>
+        </tr><% } %>
+      </tbody></table>
+    </div>
+    <% if (page > 1 || hasNext) { %><nav class="pagination" aria-label="Results pages"><span>Page <%= page %></span>
+      <% if (page > 1) { %><a class="button secondary" href="<%= pageLink(page - 1) %>">Previous</a><% } %>
+      <% if (hasNext) { %><a class="button secondary" href="<%= pageLink(page + 1) %>">Next</a><% } %>
+    </nav><% } %>
+  <% } %>
+</section>
+<% if (devices && (records.length || inventory.status)) { %>
+  <script defer src="/watch-monitor.js"></script>
+  <script defer src="/device-status.js?v=device-filter-1"></script>
+<% } %>
+<%- include('partials/end') %>

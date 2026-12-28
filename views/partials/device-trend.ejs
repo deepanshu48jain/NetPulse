@@ -1,0 +1,16 @@
+<% const points = values.filter(v => v != null);
+const peak = Math.max(1, Math.ceil(Math.max(0, ...points)));
+const x = i => 6 + i * 588 / (values.length - 1);
+const y = v => 115 - 108 * v / peak;
+const time = d => d.toLocaleString('en-IN', { timeZone:'Asia/Kolkata', ...(performance.range === 'week' ? {day:'numeric',month:'short'} : {hour:'2-digit',minute:'2-digit',hourCycle:'h23'}) });
+%><section class="panel device-card device-chart"><h2><%= title %></h2>
+<% if (points.length) { %><div class="chart-body <%= tone %>"><div class="chart-ticks"><span><%= peak %> <%= unit %></span><span><%= peak / 2 %></span><span>0</span></div>
+  <svg viewBox="0 0 600 120" preserveAspectRatio="none" role="img" aria-label="<%= title %>, bucket averages from <%= measure(Math.min(...points),unit) %> to <%= measure(Math.max(...points),unit) %>">
+    <% for (const yy of [7,34,61,88,115]) { %><path class="plot-grid" d="M0 <%= yy %> H600"/><% } %>
+    <% for (const xx of [6,104,202,300,398,496,594]) { %><path class="plot-grid" d="M<%= xx %> 7 V115"/><% } %>
+    <path class="plot-line" d="<%= values.map((v,i) => v == null ? '' : (values[i-1] == null ? 'M' : 'L') + x(i) + ' ' + y(v)).join(' ') %>"/>
+    <% values.forEach((v,i) => { if (v != null) { %><circle cx="<%= x(i) %>" cy="<%= y(v) %>" r="2"><title><%= measure(v,unit) %></title></circle><% } }); %>
+  </svg></div><div class="chart-axis"><span><%= time(performance.start) %> IST</span><span><%= time(performance.end) %> IST</span></div>
+  <div class="chart-caption"><span><%= title.startsWith('Latency') ? 'Latency' : 'Packet loss' %></span><b>Avg <%= measure(average,unit) %></b></div>
+<% } else { %><p class="device-no-data">No <%= unit === '%' ? 'packet loss' : 'latency' %> samples in this window.</p><% } %>
+</section>

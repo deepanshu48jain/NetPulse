@@ -1,0 +1,5 @@
+<nav class="dashboard-tabs" aria-label="Dashboard views">
+  <% for (const [key, label] of [['gis', 'GIS Map'], ['analytics', 'Analytics'], ['topology', 'Network Topology'], ['operations', 'Operations']]) { %>
+    <a href="<%= key === 'gis' ? '/dashboard' : '/dashboard?view=' + key %>" <% if (view === key) { %>aria-current="page"<% } %>><%= label %></a>
+  <% } %>
+</nav>

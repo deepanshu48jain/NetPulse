@@ -1,0 +1,17 @@
+<section class="panel">
+  <header class="section-header"><h2>Priority alerts</h2>
+    <div class="response-summary"><span>Mean response time</span>
+      <% const seconds = incidents.response_seconds == null ? null : Math.round(incidents.response_seconds); %>
+      <strong class="mono"><%= seconds == null ? '—' : duration(seconds * 1000) %></strong>
+      <small><%= seconds == null ? 'No acknowledged alerts' : 'Time to first acknowledgment' %></small>
+    </div>
+    <a class="text-link" href="/alerts">View all <%- include('icon', { name: 'arrow-right' }) %></a>
+  </header>
+  <% if (priority.length) { %><ul class="alert-list"><% for (const alert of priority) { %><li>
+    <span class="badge dot <%= alert.severity === 'critical' ? 'danger' : alert.severity %>"><%= alert.severity %></span>
+    <strong><%= alert.message %></strong><small><%= [alert.device, alert.interface_name].filter(Boolean).join(' · ') %></small>
+    <time datetime="<%= alert.triggered_at.toISOString() %>"><%= formatIst(alert.triggered_at) %></time>
+  </li><% } %></ul><% } else { %>
+    <%- include('empty', { icon: 'bell', heading: 'No active alerts', detail: 'Open and acknowledged alerts appear here in priority order.' }) %>
+  <% } %>
+</section>

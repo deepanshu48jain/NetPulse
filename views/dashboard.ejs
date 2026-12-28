@@ -1,0 +1,18 @@
+<%- include('partials/workspace', { title: 'Dashboard', activePage: 'dashboard', mapAssets: view === 'gis',
+  headerControls: include('partials/dashboard-tabs'),
+  statusText: incidents.critical ? 'Attention required · ' + incidents.critical + ' critical' : 'Monitoring snapshot',
+  statusTone: incidents.critical ? 'danger' : '' }) %>
+<div id="dashboard-content" data-view="<%= view %>" data-focus="<%= view === 'topology' ? data.selected?.id || '' : '' %>">
+<% if (view === 'gis') { %>
+  <%- include('partials/device-map', { deviceMap: data }) %>
+<% } else if (view === 'analytics') { %>
+  <%- include('partials/dashboard-analytics') %>
+<% } else if (view === 'topology') { %>
+  <%- include('partials/topology', { topology: data }) %>
+<% } else { %>
+  <%- include('partials/dashboard-operations', { priority: data }) %>
+<% } %>
+</div>
+<script defer src="/watch-monitor.js"></script>
+<script defer src="/dashboard-refresh.js?v=live-1"></script>
+<%- include('partials/end') %>

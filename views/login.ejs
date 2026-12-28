@@ -1,0 +1,40 @@
+<%- include('partials/head', { title: 'Sign in' }) %>
+<body class="login-page">
+  <main class="login-shell">
+    <section class="network-panel" aria-label="NetPulse network operations">
+      <%- include('partials/brand') %>
+      <div class="network-intro"><p class="eyebrow">Network operations / 01</p>
+        <h2>Clarity in every<br>connection.</h2>
+        <p>Monitor infrastructure, trace incidents, and keep critical services moving from one operations workspace.</p>
+      </div>
+      <img class="network-art" src="/assets/network-illustration.svg?v=sapphire-02" alt="">
+      <div class="hero-foot" aria-label="Workspace areas">
+        <% for (const [name, label] of [['server', 'Devices'], ['activity', 'Performance'], ['bell', 'Alerts']]) { %>
+          <span><%- include('partials/icon', { name }) %><%= label %></span>
+        <% } %>
+      </div>
+    </section>
+    <section class="auth-panel" aria-labelledby="welcome">
+      <div class="auth-box panel">
+        <div class="mobile-brand"><%- include('partials/brand') %></div>
+        <p class="eyebrow">Secure workspace</p><h1 id="welcome">Welcome back.</h1>
+        <p>Sign in to your network operations workspace.</p>
+        <form action="/login" method="post" class="login-form">
+          <input type="hidden" name="csrfToken" value="<%= csrfToken %>">
+          <%- include('partials/feedback', { feedback: { error } }) %>
+          <div class="field"><label for="identifier">Username or email</label>
+            <input id="identifier" name="identifier" value="<%= identifier %>" autocomplete="username" placeholder="Enter username or email" required>
+          </div>
+          <div class="field"><label for="password">Password</label>
+            <div class="password-wrap"><input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
+              <button type="button" class="password-toggle" data-password-toggle aria-controls="password" aria-label="Show password" hidden>Show</button>
+            </div>
+          </div>
+          <button class="button" type="submit" data-busy-label="Signing in…">Sign in to NetPulse <%- include('partials/icon', { name: 'arrow-right' }) %></button>
+        </form>
+        <footer class="auth-footer"><span><%- include('partials/icon', { name: 'lock-keyhole' }) %> Account sign-in</span><span>NetPulse NMS v1.0</span></footer>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

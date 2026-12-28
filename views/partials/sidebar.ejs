@@ -1,0 +1,36 @@
+<aside class="sidebar">
+  <div class="sidebar-heading">
+    <%- include('brand') %>
+    <button type="button" class="rail-toggle" aria-label="Collapse sidebar" aria-controls="workspace-menu" aria-expanded="true" hidden>
+      <%- include('icon', { name: 'chevron-right' }) %>
+    </button>
+  </div>
+  <button type="button" class="nav-toggle secondary" aria-expanded="false" aria-controls="workspace-menu" hidden><%- include('icon', { name: 'menu' }) %> Menu</button>
+  <div class="sidebar-body" id="workspace-menu">
+    <nav aria-label="Primary navigation">
+      <p class="eyebrow">Workspace</p>
+      <% const links = [
+        ['dashboard', '/dashboard', 'layout-dashboard', 'Dashboard'],
+        ['users', '/users', 'users', 'User details'],
+        ['devices', '/devices', 'server', 'Devices'],
+        ['performance', '/performance', 'activity', 'Performance'],
+        ['downtime', '/downtime', 'clock', 'Downtime report'],
+        ['alerts', '/alerts', 'bell', 'Alerts']
+      ]; for (const [key, url, icon, label] of links) { %>
+        <a class="nav-link" href="<%= url %>" <% if (key === activePage) { %>aria-current="<%= ['Add new user', 'Add device'].includes(title) ? 'location' : 'page' %>"<% } %>>
+          <%- include('icon', { name: icon }) %><span class="sidebar-label"><%= label %></span>
+        </a>
+      <% } %>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="user-mini">
+        <span class="avatar" aria-hidden="true"><%= user.username.charAt(0).toUpperCase() %></span>
+        <div><strong title="<%= user.username %>"><%= user.username %></strong><small class="capitalize"><%= user.role %></small></div>
+      </div>
+      <form method="post" action="/logout">
+        <input type="hidden" name="csrfToken" value="<%= csrfToken %>">
+        <button type="submit" class="logout-button" title="Log out" data-busy-label="Logging out…"><%- include('icon', { name: 'log-out' }) %><span class="sidebar-label">Log out</span></button>
+      </form>
+    </div>
+  </div>
+</aside>

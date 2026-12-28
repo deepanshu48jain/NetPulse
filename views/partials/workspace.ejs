@@ -1,0 +1,23 @@
+<%- include('head', { title }) %>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="shell">
+    <%- include('sidebar', { activePage, title }) %>
+    <main class="workspace" id="main">
+      <header class="page-header">
+        <div class="page-heading"><h1><%= title %></h1><% if (typeof description !== 'undefined') { %><p><%= description %></p><% } %></div>
+        <% if (typeof headerControls !== 'undefined') { %><%- headerControls %><% } %>
+        <% if (activePage === 'devices' && title === 'Devices' && user.role === 'administrator') { %>
+          <a class="button" href="/devices/new"><%- include('icon', { name: 'plus' }) %> Add device</a>
+        <% } else if (activePage === 'users' && title === 'Add new user') { %>
+          <a href="/users" class="button secondary"><%- include('icon', { name: 'arrow-left' }) %> User details</a>
+        <% } else if (activePage === 'users' && user.role === 'administrator') { %>
+          <a class="button add-user-button" href="/users/new">Add new user<%- include('icon', { name: 'plus' }) %></a>
+        <% } else if (activePage === 'users') { %>
+          <span class="badge"><%- include('icon', { name: 'lock-keyhole' }) %> Read-only workspace</span>
+        <% } else if (typeof statusText !== 'undefined') { %>
+          <div class="dashboard-status"><span class="badge <%= statusTone %>"><%- include('icon', { name: statusTone === 'danger' ? 'circle-alert' : 'clock' }) %><%= statusText %></span>
+            <time class="mono" data-current-time></time>
+          </div>
+        <% } %>
+      </header>

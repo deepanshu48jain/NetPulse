@@ -1,0 +1,26 @@
+{
+  "name": "netpulse",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Network Management System login and operations dashboard",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "discover": "node src/discover-cli.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "ejs": "^3.1.10",
+    "express": "^5.1.0",
+    "express-session": "^1.18.2",
+    "helmet": "^8.1.0",
+    "leaflet": "1.9.4",
+    "mysql2": "^3.26.0",
+    "net-snmp": "3.29.3"
+  }
+}

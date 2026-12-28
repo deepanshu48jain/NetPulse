@@ -1,0 +1,46 @@
+<%- include('partials/workspace', { title: 'Downtime report', activePage: 'downtime', headerControls: include('partials/downtime-range') }) %>
+<div class="report-panels">
+<section class="panel">
+  <header class="section-header"><div><h2>Device availability</h2>
+    <p>Share of observed time online. Only recorded up and down periods count.</p></div></header>
+  <% if (devices.length) { %>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Device availability"><table class="availability-table">
+      <thead><tr><th scope="col">Device</th><th scope="col">Downtime in period</th><th scope="col">Observed time</th><th scope="col">Availability</th></tr></thead>
+      <tbody><% for (const d of devices) { %><tr>
+        <td><div class="device-identity"><strong><%= d.name %></strong><small><%= d.ip_address %></small></div></td>
+        <td class="mono"><%= Number(d.observed_ms) ? duration(d.offline_ms) : '—' %></td>
+        <td class="mono"><%= duration(d.observed_ms) %></td>
+        <td class="mono"><%= Number(d.observed_ms) ? ((1 - d.offline_ms / d.observed_ms) * 100).toFixed(4) + '%' : 'No observations' %></td>
+      </tr><% } %></tbody>
+    </table></div>
+  <% } else { %><%- include('partials/empty', { icon: 'server', heading: 'No registered devices', detail: 'Devices appear here when they are added to the inventory.' }) %><% } %>
+</section>
+<section class="panel outage-history">
+  <header class="section-header"><div><h2>Outage history</h2>
+    <p>Durations include only time within the selected dates.</p></div></header>
+  <% if (outages.length) { %>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Outage history"><table>
+      <thead><tr><th scope="col">Device</th><th scope="col">Observed offline</th><th scope="col">Recovery or last observation</th><th scope="col">Downtime in period</th></tr></thead>
+      <tbody><% for (const o of outages) { %><tr>
+        <td><div class="device-identity"><strong><%= o.name %></strong><small><%= o.ip_address %></small></div></td>
+        <td class="mono"><%= formatIst(o.offline_at) %></td><td>
+          <% if (!o.ended_at) { %><span class="badge danger">Ongoing</span>
+          <% } else { %>
+            <% if (o.back_online_at) { %><span class="mono"><%= formatIst(o.back_online_at) %></span><small>Observed back online</small><% } %>
+            <% if (o.next_state !== 'online') { %><small>Offline coverage ended <%= formatIst(o.ended_at) %></small>
+              <% if (!o.back_online_at) { %><small>Recovery unconfirmed</small><% } %>
+            <% } %>
+          <% } %>
+        </td><td class="mono"><%= duration(o.offline_ms) %></td>
+      </tr><% } %></tbody>
+    </table></div>
+    <% if (range.page > 1 || hasNext) { const link = '/downtime?from=' + range.from + '&to=' + range.to + '&page='; %>
+      <nav class="pagination" aria-label="Outage pages"><span>Page <%= range.page %></span>
+        <% if (range.page > 1) { %><a class="button secondary" href="<%= link + (range.page - 1) %>">Previous</a><% } %>
+        <% if (hasNext) { %><a class="button secondary" href="<%= link + (range.page + 1) %>">Next</a><% } %>
+      </nav>
+    <% } %>
+  <% } else { %><%- include('partials/empty', { icon: 'clock', heading: 'No recorded outages in this period', detail: 'Check observed time in Device availability for monitoring coverage.' }) %><% } %>
+</section>
+</div>
+<%- include('partials/end') %>

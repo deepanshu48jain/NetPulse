@@ -1,0 +1,87 @@
+<% const canEditLinks = ['administrator', 'operator'].includes(user.role); const { devices, selected, neighbors, observations, interfaces } = topology; %>
+<% if (devices.length || user.role === 'administrator') { %>
+<section class="panel topology-controls" aria-label="Topology controls">
+  <% if (devices.length) { %>
+    <form class="topology-form" method="get" action="/dashboard">
+      <input type="hidden" name="view" value="topology">
+      <div class="field"><label for="focus-device">Device to inspect</label>
+        <select id="focus-device" name="device"><% for (const device of devices) { %>
+          <option value="<%= device.id %>" <%= selected.id === device.id ? 'selected' : '' %>><%= device.name %> · <%= device.ip_address %></option>
+        <% } %></select>
+      </div>
+      <button class="button secondary">Show connections</button>
+    </form>
+  <% } %>
+  <% if (user.role === 'administrator') { %>
+    <% if (seeds.length) { %>
+      <form class="topology-form" method="post" action="/topology/discover">
+        <input type="hidden" name="csrfToken" value="<%= csrfToken %>">
+        <div class="field"><label for="discovery-seed">Discovery switch</label>
+          <select class="mono" id="discovery-seed" name="seed"><% for (const seed of seeds) { %>
+            <option <%= selected?.ip_address === seed ? 'selected' : '' %>><%= seed %></option>
+          <% } %></select>
+        </div>
+        <button class="button" data-busy-label="Discovering…"><%- include('icon', { name: 'network' }) %> Discover neighbors</button>
+      </form>
+    <% } else { %><p>To enable discovery, configure switch addresses and SNMP credentials in the NetPulse environment. See Install.txt.</p><% } %>
+  <% } %>
+</section>
+<% } %>
+<%- include('feedback', { feedback }) %>
+<%- include('network-graph', { topology }) %>
+<% if (devices.length > 1 && canEditLinks) { %><%- include('manual-link', { topology }) %><% } %>
+<article class="panel topology-details">
+  <header class="section-header"><div><h2><%= selected ? selected.name : 'Device details' %></h2>
+    <% if (selected?.observed_at) { %><p>Last LLDP read from this device · <%= formatIst(selected.observed_at) %></p><% } %>
+    <% if (selected?.mac_observed_at) { %><p>Last MAC table read · <%= formatIst(selected.mac_observed_at) %></p><% } %>
+  </div>
+    <% if (selected) { %><span class="badge mono"><%= neighbors.length %> <%= neighbors.length === 1 ? 'neighbor' : 'neighbors' %></span><% } %>
+  </header>
+  <div class="topology-canvas neighbor-canvas">
+    <div class="neighbor-diagram">
+    <% if (selected) { %>
+      <div class="topology-node"><%- include('icon', { name: 'network' }) %>
+        <strong><%= selected.name %></strong><span class="mono"><%= selected.ip_address %></span>
+        <%- include('device-status', { value: selected.status }) %>
+      </div>
+      <% if (neighbors.length) { %>
+        <ul class="neighbor-branches" aria-label="Connected devices"><% for (const peer of neighbors) { %>
+          <li><% if (peer.id) { %><a href="/dashboard?view=topology&amp;device=<%= peer.id %>"><%= peer.name %></a>
+            <% } else { %><span><%= peer.name %><small>Management address unavailable</small></span><% } %></li>
+        <% } %></ul>
+      <% } else { %><p>No known connections for this device.</p><% } %>
+    <% } else { %>
+      <%- include('empty', { icon: 'network', heading: 'No monitored devices', detail: 'Run discovery from a configured switch or register a device in inventory.' }) %>
+    <% } %>
+    </div>
+  </div>
+</article>
+<% if (observations.length) { %>
+  <section class="panel topology-details"><header class="section-header"><h2>Port observations</h2></header>
+    <div class="table-scroll"><table><thead><tr><th>Evidence</th><th>Source device</th><th>Local port</th><th>Neighbor</th><th>Remote port</th><th>Recorded</th><% if (canEditLinks) { %><th>Action</th><% } %></tr></thead><tbody>
+      <% for (const o of observations) { %><tr><td><%= o.kind %></td><td><%= o.source_name %></td><td class="mono"><%= o.local_port || '—' %></td>
+        <td><%= o.peer_name %></td><td class="mono"><%= o.peer_port || '—' %></td><td class="mono"><%= formatIst(o.observed_at) %></td>
+        <% if (canEditLinks) { %><td><% if (o.manual_id) { %>
+          <form method="post" action="/topology/links/<%= o.manual_id %>/remove">
+            <input type="hidden" name="csrfToken" value="<%= csrfToken %>"><input type="hidden" name="focus" value="<%= selected.id %>">
+            <button class="secondary">Remove link</button>
+          </form><% } %></td><% } %></tr><% } %>
+    </tbody></table></div>
+  </section>
+<% } %>
+<% if (interfaces.length) { %>
+  <details class="panel topology-details" data-keep="interfaces"><summary>Monitored interfaces on <%= selected.name %> (<%= interfaces.length %>)</summary>
+    <div class="table-scroll"><table><thead><tr><th>Interface</th><th>Operational status</th></tr></thead><tbody>
+      <% for (const port of interfaces) { %><tr><td><%= port.name %></td><td><%= port.oper_status %></td></tr><% } %>
+    </tbody></table></div>
+  </details>
+<% } %>
+
+<% if (topology.macs.length) { %>
+  <details class="panel topology-details" data-keep="macs"><summary>Learned MAC addresses (<%= topology.macs.length %>)</summary>
+    <div class="table-scroll"><table><thead><tr><th>Source switch</th><th>Port</th><th>MAC address</th><th>Forwarding database</th><th>Inventory match</th><th>Observed</th></tr></thead>
+      <tbody><% for (const m of topology.macs) { %><tr><td><%= m.source_name %></td><td><%= m.local_port %></td><td class="mono"><%= m.mac %></td><td><%= m.fdb_id < 0 ? 'Bridge' : m.fdb_id %></td>
+        <td><%= m.peer_id ? m.peer_name : 'No unique match' %></td><td><%= formatIst(m.observed_at) %></td></tr><% } %></tbody></table></div>
+  </details>
+<% } %>
+<%- include('related-alarms') %>

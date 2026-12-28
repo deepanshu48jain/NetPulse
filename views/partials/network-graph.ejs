@@ -1,0 +1,37 @@
+<% const { graph, devices, selected } = topology;
+const byId = new Map(graph.nodes.map(n => [n.id, n]));
+const statusLabels = { up: 'Online', down: 'Offline', warning: 'Degraded', unknown: 'Unknown' }; %>
+<section class="panel topology-panel network-map" aria-labelledby="network-map-heading">
+  <header class="section-header"><div><h2 id="network-map-heading">Network topology</h2>
+    <p><span class="mono" data-visible-count><%= graph.nodes.length %></span> devices · solid links are manual or LLDP · dashed paths are learned from MAC tables</p></div>
+    <% if (graph.nodes.length) { %><div class="graph-actions">
+      <label>Category <select id="graph-category"><option value="">All categories</option>
+        <% for (const category of [...new Set(devices.map(d => d.category))].sort()) { %><option><%= category %></option><% } %>
+      </select></label>
+      <button type="button" class="secondary" data-zoom="in" aria-label="Zoom in">+</button>
+      <button type="button" class="secondary" data-zoom="out" aria-label="Zoom out">−</button>
+      <button type="button" class="secondary" data-zoom="fit">Fit</button>
+    </div><% } %>
+  </header>
+  <% if (graph.nodes.length) { %>
+    <div class="topology-canvas"><svg class="network-graph" tabindex="0" role="group" aria-label="Network map. Drag devices to move them. Drag the background or use arrow keys to pan."
+      viewBox="0 0 <%= graph.width %> <%= graph.height %>">
+      <% for (const e of graph.edges) { const a = byId.get(e.from), b = byId.get(e.to); %>
+        <line data-from="<%= a.id %>" data-to="<%= b.id %>" class="graph-edge <%= e.kind === 'MAC' ? 'inferred' : '' %>"
+          x1="<%= a.x %>" y1="<%= a.y %>" x2="<%= b.x %>" y2="<%= b.y %>"><title><%= e.kind %> · <%= a.name %> to <%= b.name %></title></line>
+      <% } %>
+      <% for (const n of graph.nodes) { const managed = !n.id.startsWith('chassis/'); %>
+        <g transform="translate(<%= n.x %> <%= n.y %>)" data-node="<%= n.id %>" data-category="<%= n.category || '' %>" class="graph-node <%= n.id === selected?.id ? 'chosen' : '' %>">
+          <% if (managed) { %><a href="/dashboard?view=topology&amp;device=<%= n.id %>" aria-label="Inspect <%= n.name %>"><% } %>
+            <title><%= n.name %> · <%= n.category || 'LLDP neighbor' %> · <%= statusLabels[n.status] || 'Unknown' %></title>
+            <circle class="node-disc state-<%= n.status %>" r="22"/>
+            <% if (n.id === selected?.id) { %><circle class="node-selection" r="28"/><% } %>
+            <use class="node-icon" href="/assets/icons.svg#<%= n.icon || 'network' %>" x="-11" y="-11" width="22" height="22"/>
+            <text y="43"><%= n.name.length > 21 ? n.name.slice(0, 20) + '…' : n.name %></text>
+            <text class="map-status" y="58"><%= statusLabels[n.status] || 'Unknown' %></text>
+          <% if (managed) { %></a><% } %>
+        </g>
+      <% } %>
+    </svg></div>
+  <% } else { %><p>No monitored devices in inventory.</p><% } %>
+</section>

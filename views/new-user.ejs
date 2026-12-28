@@ -1,0 +1,28 @@
+<%- include('partials/workspace', { title: 'Add new user', activePage: 'users' }) %>
+<section class="panel account-panel" aria-label="Account information">
+  <%- include('partials/feedback') %>
+  <form class="add-user-form" action="/users" method="post">
+    <input type="hidden" name="csrfToken" value="<%= csrfToken %>">
+    <div class="form-grid">
+      <div class="field"><label for="username">Username <span aria-hidden="true">*</span></label>
+        <input id="username" name="username" required maxlength="100" autocomplete="off" placeholder="Enter a username" value="<%= feedback.formValues?.username || '' %>">
+      </div>
+      <div class="field"><label for="email">Email address <span aria-hidden="true">*</span></label>
+        <input id="email" name="email" required type="email" maxlength="255" autocomplete="off" placeholder="name@example.com" value="<%= feedback.formValues?.email || '' %>">
+      </div>
+      <div class="field"><label for="password">Account password <span aria-hidden="true">*</span></label>
+        <div class="password-wrap"><input id="password" name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="Enter a secure password" aria-describedby="password-hint">
+          <button type="button" class="password-toggle" data-password-toggle aria-controls="password" aria-label="Show password" hidden>Show</button>
+        </div><small id="password-hint">Use 8 to 128 characters.</small>
+      </div>
+      <div class="field"><label for="role">Role <span aria-hidden="true">*</span></label>
+        <select id="role" name="role" required aria-describedby="role-hint">
+          <option value="operator" <%= feedback.formValues?.role !== 'viewer' ? 'selected' : '' %>>Operator</option>
+          <option value="viewer" <%= feedback.formValues?.role === 'viewer' ? 'selected' : '' %>>Viewer</option>
+        </select><small id="role-hint">Both roles can view monitoring data and the account directory.</small>
+      </div>
+    </div>
+    <footer class="form-actions"><a class="button secondary" href="/users">Cancel</a><button class="button" type="submit" data-busy-label="Creating…">Create user <%- include('partials/icon', { name: 'arrow-right' }) %></button></footer>
+  </form>
+</section>
+<%- include('partials/end') %>

@@ -1,0 +1,21 @@
+<% const h = history; const pageUrl = n => base + '/history?' + new URLSearchParams({kind:h.kind,days:h.days,page:n});
+const position = d => (d - h.start) / (h.end - h.start) * 1000; %>
+<div class="device-columns history-columns">
+<section class="panel device-card"><form class="history-filters" action="<%= base %>/history">
+  <label>Event type<select name="kind"><option value="">All event types</option><% for (const kind of h.kinds) { %><option <%= h.kind === kind ? 'selected' : '' %>><%= kind %></option><% } %></select></label>
+  <label>Date range<select name="days"><% for (const days of [1,7,30]) { %><option value="<%= days %>" <%= h.days === days ? 'selected' : '' %>><%= days === 1 ? 'Last 24 hours' : 'Last ' + days + ' days' %></option><% } %></select></label>
+  <button class="button secondary">Apply</button></form>
+  <h2><%= h.total %> <%= h.total === 1 ? 'event' : 'events' %><small>Newest first</small></h2>
+  <% if (h.events.length) { %><ol class="device-timeline"><% for (const e of h.events) { %><li><span class="timeline-icon"><%- include('icon',{name:e.icon}) %></span>
+    <time><%= formatIst(e.stamp) %></time><div><strong><%= e.title %></strong><p><%= e.detail %></p></div><span class="badge"><%= e.kind %></span></li><% } %></ol>
+  <% } else { %><p class="device-no-data">No events match this range and event type.</p><% } %>
+  <% if (h.page > 1 || h.total > h.page * 20) { %><nav class="pagination" aria-label="Event pages"><span>Page <%= h.page %></span>
+    <% if (h.page > 1) { %><a href="<%= pageUrl(h.page-1) %>">Previous</a><% } if (h.total > h.page * 20) { %><a href="<%= pageUrl(h.page+1) %>">Next</a><% } %></nav><% } %>
+</section>
+<div class="device-stack"><section class="panel device-card"><h2>Device summary · last 24 hours</h2>
+  <dl class="device-facts"><div><dt>Observed availability</dt><dd><%= availability %></dd></div><div><dt>Outages started</dt><dd><%= outages %></dd></div></dl></section>
+  <section class="panel device-card"><h2>Outage history</h2><div class="outage-chart"><svg viewBox="0 0 1000 22" preserveAspectRatio="none" role="img" aria-label="Availability periods for the last <%= h.days %> days">
+    <% for (const p of h.periods) { %><rect class="period-<%= p.state %>" x="<%= position(p.start_time) %>" y="0" width="<%= Math.max(0,position(p.end_time)-position(p.start_time)) %>" height="22"><title><%= p.state %> · <%= formatIst(p.start_time) %> – <%= formatIst(p.end_time) %></title></rect><% } %></svg>
+    <div class="chart-axis"><span><%= h.start.toLocaleDateString('en-IN',{ timeZone:'Asia/Kolkata',day:'numeric',month:'short' }) %></span><span>Now</span></div>
+    <div class="outage-legend"><span class="success">Online</span><span class="danger">Offline</span><span>Unobserved</span></div></div></section>
+</div></div>

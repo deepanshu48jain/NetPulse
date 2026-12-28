@@ -1,0 +1,41 @@
+<% const base = '/devices/' + device.id;
+const tabs = [['overview', 'Overview', 'layout-dashboard'], ['performance', 'Performance', 'activity'],
+  ['diagnostics', 'Diagnostics', 'radio'], ['history', 'History', 'clock']];
+const title = { overview: device.name, performance: 'Device performance', diagnostics: 'Diagnostics', history: 'History & events' }[tab];
+const tabLabel = tabs.find(t => t[0] === tab)[1];
+const description = { overview: [device.ip_address, device.device_type, device.category].join('  ·  '),
+  performance: 'Latency, packet loss and availability for ' + device.name + ' (' + device.ip_address + ').',
+  diagnostics: 'Connectivity checks and monitoring results for ' + device.name + '.',
+  history: 'Event history and status changes for ' + device.name + '.' }[tab];
+const measure = (v, unit) => v == null ? 'No sample' : Number(Number(v).toFixed(2)) + unit;
+const availability = device.availability == null ? 'Unobserved' : measure(device.availability, '%');
+const outages = device.availability == null ? 'Unobserved' : Number(device.outages || 0);
+%><%- include('partials/head', { title: tabLabel + ' · ' + device.name }) %>
+<body><a class="skip-link" href="#main">Skip to content</a><div class="shell">
+<%- include('partials/sidebar', { activePage: 'devices', title }) %>
+<main class="workspace device-workspace" id="main">
+  <nav class="device-crumb" aria-label="Breadcrumb"><a href="/dashboard" aria-label="Dashboard"><%- include('partials/icon',{name:'layout-dashboard'}) %></a>
+    <span>›</span><a href="/devices">Devices</a><span>›</span><% if (tab !== 'overview') { %><a href="<%= base %>"><%= device.name %></a><span>›</span><% } %>
+    <span aria-current="page"><%= tab === 'overview' ? device.name : tabLabel %></span></nav>
+  <header class="device-heading"><div><div class="device-title"><h1><%= title %></h1><span class="badge dot <%= device.health.tone %>"><%= device.health.label %></span></div><p><%= description %></p></div>
+    <div class="device-actions">
+    <% if (user.role === 'administrator' && tab !== 'history') { for (const [action, label, icon] of [
+      ...(canCheck ? [['check', 'Check now', 'rotate-ccw']] : []),
+      [device.is_monitored ? 'pause' : 'resume', device.is_monitored ? 'Pause monitoring' : 'Resume monitoring', device.is_monitored ? 'pause' : 'radio']
+    ]) { %><form method="post" action="<%= base %>/<%= action %>"><input type="hidden" name="csrfToken" value="<%= csrfToken %>">
+      <input type="hidden" name="tab" value="<%= tab %>"><% if (tab === 'performance') { %><input type="hidden" name="range" value="<%= performance.range %>"><% } %>
+      <button class="button <%= action === 'check' && tab === 'diagnostics' ? '' : 'secondary' %>" type="submit" data-busy-label="Working…"><%- include('partials/icon',{name:icon}) %><%= label %></button></form><% } } %>
+    <% if (tab !== 'overview') { %><button class="button secondary" data-print-report hidden><%- include('partials/icon',{name:'printer'}) %>Print report</button><% } %>
+    </div>
+  </header>
+  <%- include('partials/feedback') %>
+  <% if (tab === 'diagnostics') { %><div class="device-context"><strong><%= device.name %></strong><span>IP address <b class="mono"><%= device.ip_address %></b></span><span>Type <b><%= device.device_type %></b></span><span>Monitoring <b><%= device.health.monitoring %></b></span></div><% } %>
+  <nav class="device-tabs" aria-label="Device pages"><% for (const [key, label, icon] of tabs) { %>
+    <a href="<%= base + (key === 'overview' ? '' : '/' + key) %>" <% if (key === tab) { %>aria-current="page"<% } %>><%- include('partials/icon',{name:icon}) %><%= label %></a><% } %></nav>
+  <% if (tab === 'performance') { %><form class="device-range" action="<%= base %>/performance">
+    <label for="device-range">Measurement window</label><select name="range" id="device-range">
+    <% for (const [key,r] of Object.entries(performance.ranges)) { %><option value="<%= key %>" <%= performance.range === key ? 'selected' : '' %>><%= r.label %></option><% } %>
+    </select><button class="button secondary">Apply</button></form><% } %>
+  <div id="device-content"><%- include('partials/device-' + tab, { measure, availability, outages, base }) %></div>
+  <% if (tab !== 'history') { %><script src="/watch-monitor.js" defer></script><script src="/device-refresh.js" defer></script><% } %>
+<%- include('partials/end') %>

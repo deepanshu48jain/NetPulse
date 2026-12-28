@@ -1,0 +1,2 @@
+<% const labels = { up: ['success', 'Online'], down: ['danger', 'Offline'], warning: ['warning', 'Degraded'], unknown: ['', 'Unknown'] }; const [tone, label] = labels[value] || labels.unknown; %>
+<span class="badge dot <%= tone %>"><%= label %></span>

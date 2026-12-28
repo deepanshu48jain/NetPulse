@@ -1,0 +1,51 @@
+<% const admin = user.role === 'administrator'; const active = users.filter(account => account.is_active).length; %>
+<%- include('partials/workspace', { title: 'User details', activePage: 'users' }) %>
+<section class="panel" aria-labelledby="directory-title">
+  <header class="section-header directory-header">
+    <div><h2 id="directory-title">Registered users</h2>
+      <dl class="directory-counts" aria-label="User account summary">
+        <% for (const [label, value] of [['All', users.length], ['Active', active], ['Inactive', users.length - active]]) { %>
+          <div><dt><%= label %></dt><dd class="mono"><%= value %></dd></div>
+        <% } %>
+      </dl>
+    </div>
+    <% if (users.length) { %>
+    <div class="toolbar" data-directory-filters hidden>
+      <div class="search-box"><%- include('partials/icon', { name: 'search' }) %><input type="search" aria-label="Search users by username or email" placeholder="Search users…" id="user-search"></div>
+      <select aria-label="Filter by role" id="role-filter"><option value="">All roles</option><option value="administrator">Administrator</option><option value="operator">Operator</option><option value="viewer">Viewer</option></select>
+      <select aria-label="Filter by status" id="status-filter"><option value="">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select>
+    </div>
+    <% } %>
+  </header>
+  <%- include('partials/feedback') %>
+  <% if (users.length) { %>
+    <p class="sr-only" role="status" id="result-count"></p>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Registered users">
+      <table class="users-table"><thead><tr>
+        <% for (const label of ['User', 'Email address', 'Role', 'Status', 'Created', 'Last updated']) { %><th scope="col"><%= label %></th><% } %>
+        <% if (admin) { %><th scope="col">Actions</th><% } %>
+      </tr></thead><tbody>
+        <% for (const account of users) { %>
+          <tr data-role="<%= account.role %>" data-status="<%= account.is_active ? 'active' : 'inactive' %>" data-search="<%= account.username + ' ' + account.email %>">
+            <td><div class="identity"><span class="avatar" aria-hidden="true"><%= account.username.charAt(0).toUpperCase() %></span><div><strong><%= account.username %></strong><small>User #<%= account.id %></small></div></div></td>
+            <td><a class="email" href="mailto:<%= account.email %>"><%= account.email %></a></td>
+            <td class="capitalize"><%= account.role %></td>
+            <td><span class="badge dot <%= account.is_active ? 'success' : '' %>"><%= account.is_active ? 'Active' : 'Inactive' %></span></td>
+            <% for (const date of [account.created_at, account.updated_at]) { %><td><time datetime="<%= date.toISOString() %>"><%= formatIst(date) %></time></td><% } %>
+            <% if (admin) { %><td>
+              <% if (['operator', 'viewer'].includes(account.role)) { %>
+                <form action="/users/<%= account.id %>/delete" method="post" data-remove-user="<%= account.username %>">
+                  <input type="hidden" name="csrfToken" value="<%= csrfToken %>">
+                  <noscript><label><input type="checkbox" required> Confirm deletion of <%= account.username %></label></noscript>
+                  <button class="button destructive" type="submit" aria-label="Delete <%= account.username %>" data-busy-label="Deleting…">Delete</button>
+                </form>
+              <% } else { %><span class="protected-account">Protected</span><% } %>
+            </td><% } %>
+          </tr>
+        <% } %>
+      </tbody></table>
+    </div>
+    <div id="no-matches" class="filter-empty" hidden><strong>No matching users</strong><p>Try a different search or clear your filters.</p><button type="button" class="button secondary" id="clear-filters">Clear filters</button></div>
+  <% } else { %><%- include('partials/empty', { icon: 'users', heading: 'No registered users', detail: admin ? 'Choose Add new user to create an account.' : 'Accounts will appear here when added.' }) %><% } %>
+</section>
+<%- include('partials/end') %>

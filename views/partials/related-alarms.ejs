@@ -1,0 +1,15 @@
+<section class="panel topology-details alarm-groups" aria-label="Related alarms">
+  <header class="section-header"><h2>Related alarms</h2></header>
+  <% if (!groups.length) { %><p>No active outages match a known upstream connection.</p><% } %>
+  <% for (const group of groups) { const root = group.upstream; %>
+    <details data-keep="alarm-<%= root.id %>">
+      <summary>Suspected upstream outage · <%= root.device %> <span class="badge"><%= group.affected.length %> related <%= group.affected.length === 1 ? 'alarm' : 'alarms' %></span></summary>
+      <p><a href="/dashboard?view=topology&amp;device=<%= root.device_id %>"><%= root.device %></a> · <%= root.message %> · <%= formatIst(root.triggered_at) %></p>
+      <div class="table-scroll"><table><thead><tr><th>Affected device</th><th>Alert</th><th>Severity</th><th>Status</th><th>Triggered</th><th>Link evidence</th></tr></thead>
+        <tbody><% for (const e of group.affected) { %><tr>
+          <td><a href="/dashboard?view=topology&amp;device=<%= e.device_id %>"><%= e.device %></a></td>
+          <td>#<%= e.id %> · <%= e.message %></td><td><%= e.severity %></td><td><%= e.status %></td><td><%= formatIst(e.triggered_at) %></td><td><%= e.evidence %></td>
+        </tr><% } %></tbody></table></div>
+    </details>
+  <% } %>
+</section>
